@@ -22,7 +22,7 @@ async def main():
     loop = asyncio.get_running_loop()
    
     print("Logs from your program will appear here!")
-    server = asyncio.start_server(handle_connection, "localhost" , 6379 , reuse_port=True)
+    server = asyncio.start_server(handle_connection, "127.0.0.1" , 6379 , reuse_port=True)
     
     
 
