@@ -22,7 +22,7 @@ def main():
     while True : 
         connection , client_address = server_socket.accept() 
      
-        thread = threading.Thread(target=handle_connection , args=(connection))
+        thread = threading.Thread(target=handle_connection , args=(connection,))
         thread.start()
     
     
