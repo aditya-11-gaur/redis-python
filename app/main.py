@@ -118,7 +118,8 @@ async def handle_connection(reader , writer):
                 if list_key not in list_store or len(list_store[list_key]) < count:
                     writer.write(b"$-1\r\n")
                 else :
-                    writer.write(f"*{count}\r\n".encode())
+                    if count > 1 :
+                        writer.write(f"*{count}\r\n".encode())
                     for i in range(count):
                         left_item = list_store[list_key].popleft()
                         writer.write(f"${len(left_item)}\r\n{left_item}\r\n".encode())
