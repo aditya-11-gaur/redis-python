@@ -24,16 +24,16 @@ async def handle_connection(reader , writer):
             elements[0] = elements[0].upper()
 
             if elements[0] == "PING":
-                await writer.write(b"+PONG\r\n")
+                writer.write(b"+PONG\r\n")
             elif elements[0] == "ECHO" :
                 msg= elements[1]
                 response = f"${len(msg)}\r\n{msg}\r\n".encode()
-                await writer.write(response)
+                writer.write(response)
             elif elements[0] == "SET":
                 key = elements[1]
                 value = elements[2]
                 store[key] = value
-                await writer.write(b"+OK\r\n")
+                writer.write(b"+OK\r\n")
             elif elements[0] == "GET":
                 key= elements[1]
                 if key not in store:
@@ -41,7 +41,7 @@ async def handle_connection(reader , writer):
                 else :
                     value = store[key]
                     response = f"${len(value)}\r\n{value}\r\n".encode()
-                    await writer.write(response)
+                    writer.write(response)
 
 
 
