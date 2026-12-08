@@ -62,6 +62,27 @@ async def handle_connection(reader , writer):
                 response = f":{len(list_store[list_key])}\r\n".encode()
                 writer.write(response)
 
+            elif elements[0] == "LRANGE":
+                list_key = elements[1]
+                start = int(elements[2])
+                end = int(elements[2])
+                empty_response = b"*0\r\n"
+                if list_key not in list_store : 
+                    writer.write(empty_response)
+                else :
+                    list = list_store[list_key]
+                    start = max(0 ,start)
+                    end = min(end ,len(list) - 1)
+
+                    if start < len(list) and end >= 0 and start <= end:
+                        writer.write(f"*{end-start+1}\r\n".encode())
+                        for i in range(start , end + 1):
+                            writer.write(f"${len(list[i])}\r\n".encode())
+                            writer.write(f"{list[i]}\r\n".encode())
+                    else : 
+                        writer.write(empty_response)
+
+
             await writer.drain()
     except (ConnectionResetError , BrokenPipeError) :
         pass
