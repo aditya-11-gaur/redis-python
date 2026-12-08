@@ -34,7 +34,7 @@ async def handle_connection(reader , writer):
                 value = elements[2]
                 expiry = -1
                 if len(elements) > 3 : 
-                    expiry = elements[4] + int(time.time()*1000)
+                    expiry = int(elements[4]) + int(time.time()*1000)
                 store[key] = [value , expiry]
                 writer.write(b"+OK\r\n")
             elif elements[0] == "GET":
