@@ -1,12 +1,12 @@
 import socket 
 import asyncio
 
+store = {}
 
 async def handle_connection(reader , writer):
 
    
     try :
-        store = {}
         while True:
             data = await reader.readline()
             if not data:
