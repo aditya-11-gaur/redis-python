@@ -190,7 +190,7 @@ async def handle_connection(reader , writer):
                     dict[kkey] =vval
                 stream.append( ( id , dict) )
 
-                writer.write(f"${len(id)}\r\n{id}\r\n")
+                writer.write(f"${len(id)}\r\n{id}\r\n".encode())
 
             await writer.drain()
     except (ConnectionResetError , BrokenPipeError) :
