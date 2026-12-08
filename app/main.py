@@ -207,7 +207,7 @@ async def handle_connection(reader , writer):
                         id_seq_num = 1
 
                     if prev_id_time == int(id_time):
-                        id_seq_num = prev_id_time + 1
+                        id_seq_num = prev_id_seq_num + 1
                 
                 else :
                     id_seq_num = int(id_seq_num)
@@ -216,6 +216,8 @@ async def handle_connection(reader , writer):
                     pass
                 else :
                     id_time = int(id_time)
+
+                id = str(id_time) + "-" + str(id_seq_num)
                 
                 
             
