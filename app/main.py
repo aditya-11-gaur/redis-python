@@ -174,6 +174,8 @@ async def handle_connection(reader , writer):
                     writer.write(b"+string\r\n")
                 elif key in list_store:
                     writer.write(b"+list\r\n")
+                elif key in stream_store:
+                    writer.write(b"+stream\r\n")
                 else:
                     writer.write(b"+none\r\n")
             elif elements[0] == "XADD":
