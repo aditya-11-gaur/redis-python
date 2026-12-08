@@ -66,11 +66,16 @@ async def handle_connection(reader , writer):
                 list_key = elements[1]
                 start = int(elements[2])
                 end = int(elements[3])
+              
                 empty_response = b"*0\r\n"
                 if list_key not in list_store : 
                     writer.write(empty_response)
                 else :
                     list = list_store[list_key]
+                    if start < 0 :
+                        start = len(list) + start
+                    if end < 0 : 
+                        end = len(list) + end
                     start = max(0 ,start)
                     end = min(end ,len(list) - 1)
 
