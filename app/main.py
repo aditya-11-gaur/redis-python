@@ -25,7 +25,7 @@ async def handle_connection(reader , writer):
             elif elements[0] == "ECHO" :
 
                 msg= elements[1]
-                response = f"${len(msg)}\r{msg}\r\n".endcode()
+                response = f"${len(msg)}\r{msg}\r\n".encode()
                 writer.write(response)
 
 
