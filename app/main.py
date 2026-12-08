@@ -112,7 +112,9 @@ async def handle_connection(reader , writer):
                     writer.write(f":{len(list_store[list_key])}\r\n".encode())
             elif elements[0] == "LPOP":
                 list_key = elements[1]
-                count = elements[2]
+                count = 1
+                if len(elements) > 2 :
+                    count = int(elements[2])
                 if list_key not in list_store or len(list_store[list_key]) < count:
                     writer.write(b"$-1\r\n")
                 else :
