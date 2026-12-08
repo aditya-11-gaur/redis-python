@@ -7,11 +7,28 @@ async def handle_connection(reader , writer):
    
     try :
         while True:
-            data = await reader.readline(1024)
+            data = await reader.readline()
             if not data:
                 break
             
-            writer.write(b"+PONG\r\n")
+            num_elements = int(data[1:-2])
+            elements = []
+            
+            for i in range(num_elements) :
+                data = await reader.readline()
+                num_bytes = int(data[1:-2])
+                element = await reader.readexactly(num_bytes + 2)
+                elements.append(element[:-2].decode())
+
+            if elements[0] == "PING":
+                writer.write(b"+PONG\r\n")
+            elif elements[0] == "ECHO" :
+
+                msg= elements[1]
+                response = f"${len(msg)}\r{msg}\r\n".endcode()
+                writer.write(response)
+
+
             await writer.drain()
     except (ConnectionResetError , BrokenPipeError) :
         pass
