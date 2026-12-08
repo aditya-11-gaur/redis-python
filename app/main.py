@@ -172,7 +172,7 @@ async def handle_connection(reader , writer):
                 if key not in store:
                     writer.write("+none\r\n")
                 else :
-                    val_type = type(store[key]).__name__
+                    val_type = type(store[key][0]).__name__
                     writer.write(f"+{val_type}\r\n".encode())
 
 
