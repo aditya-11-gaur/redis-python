@@ -201,7 +201,7 @@ async def handle_connection(reader , writer):
 
             
                 if id == "0-0":
-                    writer.write(b"-ERR The ID specified in XADD must be greater than 0-0")
+                    writer.write(b"-ERR The ID specified in XADD must be greater than 0-0\r\n")
                 elif prev_id_time < id_time or (prev_id_time == id_time  and prev_id_seq_num < id_seq_num ): 
      
                     for i in range(3,len(elements) , 2):
