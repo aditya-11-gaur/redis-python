@@ -51,6 +51,10 @@ async def handle_connection(reader , writer):
                     else : 
                         writer.write(b"$-1\r\n") 
             elif elements[0] == "RPUSH":
+
+                if list_key not in list_store:
+                    list_store[list_key] = []
+                
                 list_key= elements[1]
                 new_element = elements[2]
                 list_store[list_key].append(new_element)
