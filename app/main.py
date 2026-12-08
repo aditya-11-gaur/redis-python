@@ -160,7 +160,7 @@ async def handle_connection(reader , writer):
                             item = await future
                         else : 
                             item = await future.wait_for(future , timeout=timeout)
-
+                        writer.write(f"*1\r\n".encode())
                         writer.write(f"${len(item)}\r\n{item}\r\n".encode())
 
                     except asyncio.TimeoutError:
