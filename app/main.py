@@ -73,29 +73,29 @@ async def handle_connection(reader , writer):
                 if list_key not in list_store : 
                     writer.write(empty_response)
                 else :
-                    list = list_store[list_key]
+                    deq = list_store[list_key]
                     if start < 0 :
-                        start = len(list) + start
+                        start = len(deq) + start
                     if end < 0 : 
-                        end = len(list) + end
+                        end = len(deq) + end
                     start = max(0 ,start)
-                    end = min(end ,len(list) - 1)
+                    end = min(end ,len(deq) - 1)
 
-                    if start < len(list) and end >= 0 and start <= end:
+                    if start < len(deq) and end >= 0 and start <= end:
                         writer.write(f"*{end-start+1}\r\n".encode())
-                        result = list(islice(list , start , end+1))
+                        result = list(islice(deq , start , end+1))
                         for item in result
                             writer.write(f"${len(item)}\r\n".encode())
                             writer.write(f"{item}\r\n".encode()) #fix requred 
                     else : 
                         writer.write(empty_response)
-            elif elements[0] == "LPUSH":
+            elif elements[0] == "LPUSH":    
                 list_key = elements[1]
                 if list_key not in list_store:
                     list_store[list_key] = deque()
-                list = list_store[list_key]
+                deq = list_store[list_key]
                 new_elements = elements[2 : ]
-                list.append_left(new_elements)
+                deq.append_left(new_elements)
 
                 # ideally we should use deque here as that is o(1) in both ends and o(n) in middle lookups
                 # and middle lookups are rare in redis 
@@ -115,7 +115,7 @@ async def handle_connection(reader , writer):
                 if list_key not in list_store:
                     writer.write(b"$-1\r\n")
                 else :
-                    left_item = list.popleft()
+                    left_item = deq.popleft()
                     writer.write(f"${len(left_item)}\r\n{left_item}\r\n")
 
 
