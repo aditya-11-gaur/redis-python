@@ -188,6 +188,8 @@ async def handle_connection(reader , writer):
                 id= elements[2]
                 id_time = int(id.split("-")[0])
                 id_seq_num = int(id.split("-")[1])
+
+                
                 
                 prev_id_time = 0
                 prev_id_seq_num = 0
@@ -196,8 +198,11 @@ async def handle_connection(reader , writer):
                     prev_id = stream[-1][0]
                     prev_id_time = int(prev_id.split("-")[0])
                     prev_id_seq_num = int(prev_id.split("-")[1])
-                
-                if prev_id_time < id_time or (prev_id_time == id_time  and prev_id_seq_num < id_seq_num ): 
+
+            
+                if id == "0-0":
+                    writer.write(b"ERR The ID specified in XADD must be greater than 0-0")
+                elif prev_id_time < id_time or (prev_id_time == id_time  and prev_id_seq_num < id_seq_num ): 
      
                     for i in range(3,len(elements) , 2):
                         kkey = elements[i]
