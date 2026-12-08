@@ -186,13 +186,28 @@ async def handle_connection(reader , writer):
                 stream = stream_store[stream_key]
                 dict = {}
                 id= elements[2]
-                for i in range(3,len(elements) , 2):
-                    kkey = elements[i]
-                    vval = elements[i+1]
-                    dict[kkey] =vval
-                stream.append( ( id , dict) )
+                id_time = id.split("-")[0]
+                id_seq_num = id.split("-")[1]
+                
+                prev_id_time = 0
+                prev_id_seq_num = 0
+                prev_id="0-0"
+                if len(stream) > 0 :
+                    prev_id = stream[-1][0]
+                    prev_id_time = prev_id.split("-")[0]
+                    prev_id_seq_num = prev_id.split("-")[1]
+                
+                if prev_id_time < id_time or (prev_id_time == id_time  and prev_id_seq_num < id_seq_num ): 
+     
+                    for i in range(3,len(elements) , 2):
+                        kkey = elements[i]
+                        vval = elements[i+1]
+                        dict[kkey] =vval
+                    stream.append( ( id , dict) )
 
-                writer.write(f"${len(id)}\r\n{id}\r\n".encode())
+                    writer.write(f"${len(id)}\r\n{id}\r\n".encode())
+                else : 
+                    writer.write(F"ERR The ID specified in XADD must be greater than {prev_id}".encode())
 
             await writer.drain()
     except (ConnectionResetError , BrokenPipeError) :
