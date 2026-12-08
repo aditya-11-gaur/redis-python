@@ -95,7 +95,7 @@ async def handle_connection(reader , writer):
                     list_store[list_key] = deque()
                 deq = list_store[list_key]
                 new_elements = elements[2 : ]
-                deq.append_left(new_elements)
+                deq.appendleft(new_elements)
 
                 # ideally we should use deque here as that is o(1) in both ends and o(n) in middle lookups
                 # and middle lookups are rare in redis 
