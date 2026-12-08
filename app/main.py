@@ -159,7 +159,7 @@ async def handle_connection(reader , writer):
                         if timeout == 0 :
                             item = await future
                         else : 
-                            item = await future.wait_for(future , timeout=timeout)
+                            item = await future.waitfor(future , timeout=timeout)
                         writer.write(f"*2\r\n".encode())
                         writer.write(f"${len(list_key)}\r\n{list_key}\r\n${len(item)}\r\n{item}\r\n".encode())
 
