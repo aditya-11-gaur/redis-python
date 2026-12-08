@@ -90,7 +90,7 @@ async def handle_connection(reader , writer):
             elif elements[0] == "LPUSH":
                 list_key = elements[1]
                 if list_key not in list_store:
-                    list_store = []
+                    list_store[list_key] = []
                 list = list_store[list_key]
                 new_elements = elements[2 : ]
                 new_elements = reversed(new_elements)
