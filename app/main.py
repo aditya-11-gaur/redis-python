@@ -103,6 +103,12 @@ async def handle_connection(reader , writer):
 
                 response = f":{len(list_store[list_key])}\r\n".encode()
                 writer.write(response)
+            elif elements[0] =="LLEN":
+                list_key= elements[1]
+                if list_key not in elements:
+                    writer.write(b":0\r\n")
+                else :
+                    writer.write(f":{len(list_store[list_key])}\r\n".encode())
 
 
 
