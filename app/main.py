@@ -65,7 +65,7 @@ async def handle_connection(reader , writer):
             elif elements[0] == "LRANGE":
                 list_key = elements[1]
                 start = int(elements[2])
-                end = int(elements[2])
+                end = int(elements[3])
                 empty_response = b"*0\r\n"
                 if list_key not in list_store : 
                     writer.write(empty_response)
