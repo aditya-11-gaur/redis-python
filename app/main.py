@@ -20,12 +20,13 @@ async def handle_connection(reader , writer):
                 element = await reader.readexactly(num_bytes + 2)
                 elements.append(element[:-2].decode())
 
+            elements[0] = elements[0].upper()
+
             if elements[0] == "PING":
                 writer.write(b"+PONG\r\n")
             elif elements[0] == "ECHO" :
-
                 msg= elements[1]
-                response = f"${len(msg)}\r{msg}\r\n".encode()
+                response = f"${len(msg)}\r\n{msg}\r\n".encode()
                 writer.write(response)
 
 
