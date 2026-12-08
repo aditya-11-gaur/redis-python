@@ -101,6 +101,9 @@ async def handle_connection(reader , writer):
                 # the best thing to use is to make chunks out of the list and each chunk is a deque
                 # that keeps append prepend o(1) and middle parts as o(root n) => Square root decomposition.
 
+                response = f":{len(list_store[list_key])}\r\n".encode()
+                writer.write(response)
+
 
 
             await writer.drain()
