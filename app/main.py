@@ -2,6 +2,7 @@ import socket
 import asyncio
 import time
 from collections import deque
+from itertools import islice
 
 store = {}
 list_store={}
@@ -56,7 +57,7 @@ async def handle_connection(reader , writer):
                 new_elements = elements[2 :]
 
                 if list_key not in list_store:
-                    list_store[list_key] = []
+                    list_store[list_key] = deque()
                 
                 
                 list_store[list_key].extend(new_elements)
@@ -82,19 +83,19 @@ async def handle_connection(reader , writer):
 
                     if start < len(list) and end >= 0 and start <= end:
                         writer.write(f"*{end-start+1}\r\n".encode())
-                        for i in range(start , end + 1):
-                            writer.write(f"${len(list[i])}\r\n".encode())
-                            writer.write(f"{list[i]}\r\n".encode())
+                        result = list(islice(list , start , end+1))
+                        for item in result
+                            writer.write(f"${len(item)}\r\n".encode())
+                            writer.write(f"{item}\r\n".encode()) #fix requred 
                     else : 
                         writer.write(empty_response)
             elif elements[0] == "LPUSH":
                 list_key = elements[1]
                 if list_key not in list_store:
-                    list_store[list_key] = []
+                    list_store[list_key] = deque()
                 list = list_store[list_key]
                 new_elements = elements[2 : ]
-                new_elements = reversed(new_elements)
-                list[ : 0 ] = new_elements
+                list.append_left(new_elements)
 
                 # ideally we should use deque here as that is o(1) in both ends and o(n) in middle lookups
                 # and middle lookups are rare in redis 
@@ -109,7 +110,13 @@ async def handle_connection(reader , writer):
                     writer.write(b":0\r\n")
                 else :
                     writer.write(f":{len(list_store[list_key])}\r\n".encode())
-
+            elif elements[0] == "LPOP":
+                list_key = elements[1]
+                if list_key not in list_store:
+                    writer.write(b"$-1\r\n")
+                else :
+                    left_item = list.popleft()
+                    writer.write(f"${len(left_item)}\r\n{left_item}\r\n")
 
 
             await writer.drain()
