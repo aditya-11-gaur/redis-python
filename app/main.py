@@ -7,9 +7,10 @@ async def handle_connection(reader , writer):
    
     try :
         while True:
-            data = await reader.read(1024)
+            data = await reader.readline(1024)
             if not data:
                 break
+            
             writer.write(b"+PONG\r\n")
             await writer.drain()
     except (ConnectionResetError , BrokenPipeError) :
