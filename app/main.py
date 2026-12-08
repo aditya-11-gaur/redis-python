@@ -197,8 +197,9 @@ async def handle_connection(reader , writer):
 
                 id= elements[2]
                 if(id == "*"):
-                    id = "*-*"
-                id_time = id.split("-")[0]
+                    i_time = time.time()*1000
+                    id = str(i_time) + "-*"
+                id_time = int(id.split("-")[0])
                 id_seq_num = id.split("-")[1]
 
                 if id_seq_num == "*" :
