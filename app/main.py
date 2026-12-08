@@ -186,16 +186,16 @@ async def handle_connection(reader , writer):
                 stream = stream_store[stream_key]
                 dict = {}
                 id= elements[2]
-                id_time = id.split("-")[0]
-                id_seq_num = id.split("-")[1]
+                id_time = int(id.split("-")[0])
+                id_seq_num = int(id.split("-")[1])
                 
                 prev_id_time = 0
                 prev_id_seq_num = 0
                 prev_id="0-0"
                 if len(stream) > 0 :
                     prev_id = stream[-1][0]
-                    prev_id_time = prev_id.split("-")[0]
-                    prev_id_seq_num = prev_id.split("-")[1]
+                    prev_id_time = int(prev_id.split("-")[0])
+                    prev_id_seq_num = int(prev_id.split("-")[1])
                 
                 if prev_id_time < id_time or (prev_id_time == id_time  and prev_id_seq_num < id_seq_num ): 
      
