@@ -115,7 +115,7 @@ async def handle_connection(reader , writer):
                 if list_key not in list_store:
                     writer.write(b"$-1\r\n")
                 else :
-                    left_item = deq.popleft()
+                    left_item = list_store[list_key].popleft()
                     writer.write(f"${len(left_item)}\r\n{left_item}\r\n")
 
 
