@@ -116,7 +116,7 @@ async def handle_connection(reader , writer):
                     writer.write(b"$-1\r\n")
                 else :
                     left_item = list_store[list_key].popleft()
-                    writer.write(f"${len(left_item)}\r\n{left_item}\r\n")
+                    writer.write(f"${len(left_item)}\r\n{left_item}\r\n".encode())
 
 
             await writer.drain()
