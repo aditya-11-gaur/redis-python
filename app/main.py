@@ -207,7 +207,7 @@ async def handle_connection(reader , writer):
 
                     writer.write(f"${len(id)}\r\n{id}\r\n".encode())
                 else : 
-                    writer.write(F"ERR The ID specified in XADD must be greater than {prev_id}".encode())
+                    writer.write(f"-ERR The ID specified in XADD must be greater than {prev_id}".encode())
 
             await writer.drain()
     except (ConnectionResetError , BrokenPipeError) :
