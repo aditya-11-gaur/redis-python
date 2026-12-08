@@ -1,6 +1,7 @@
 import socket 
 import asyncio
 import time
+from collections import deque
 
 store = {}
 list_store={}
@@ -86,6 +87,20 @@ async def handle_connection(reader , writer):
                             writer.write(f"{list[i]}\r\n".encode())
                     else : 
                         writer.write(empty_response)
+            elif elements[0] == "LPUSH":
+                list_key = elements[1]
+                if list_key not in list_store:
+                    list_store = []
+                list = list_store[list_key]
+                new_elements = elements[2 : ]
+                new_elements = reversed(new_elements)
+                list[ : 0 ] = new_elements
+
+                # ideally we should use deque here as that is o(1) in both ends and o(n) in middle lookups
+                # and middle lookups are rare in redis 
+                # the best thing to use is to make chunks out of the list and each chunk is a deque
+                # that keeps append prepend o(1) and middle parts as o(root n) => Square root decomposition.
+
 
 
             await writer.drain()
