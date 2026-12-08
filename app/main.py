@@ -54,7 +54,7 @@ async def handle_connection(reader , writer):
                 list_key= elements[1]
                 new_element = elements[2]
                 list_store[list_key].append(new_element)
-                response = f"{len(list_store[list_key])}\r\n".encode()
+                response = f":{len(list_store[list_key])}\r\n".encode()
                 writer.write(response)
 
             await writer.drain()
