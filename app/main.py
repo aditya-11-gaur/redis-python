@@ -74,7 +74,7 @@ async def handle_connection(reader , writer):
                 response = f":{len(list_store[list_key])}\r\n".encode()
                 writer.write(response)
 
-                handle_blocked_clients(list_key)
+                await handle_blocked_clients(list_key)
 
               
 
@@ -121,7 +121,7 @@ async def handle_connection(reader , writer):
                 response = f":{len(list_store[list_key])}\r\n".encode()
                 writer.write(response)
 
-                handle_blocked_clients(list_key)
+                await handle_blocked_clients(list_key)
 
 
             elif elements[0] =="LLEN":
