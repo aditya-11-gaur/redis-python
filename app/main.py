@@ -12,7 +12,7 @@ async def handle_blocked_clients(list_key):
       if list_key in blocked_clients :
         waiters = blocked_clients[list_key]
         while waiters and list_store[list_key]:
-            future = waiters.pop_left()
+            future = waiters.popleft()
             if not future.done():
                 future.set_result(list_store[list_key].popleft())
     
