@@ -32,7 +32,7 @@ async def handle_connection(reader , writer):
             elif elements[0] == "SET":
                 key = elements[1]
                 value = elements[2]
-                elements[key] = value
+                store[key] = value
                 await writer.write(b"+OK\r\n")
             elif elements[0] == "GET":
                 key= elements[1]
