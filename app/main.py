@@ -184,7 +184,7 @@ async def handle_connection(reader , writer):
                 stream = stream_store[stream_key]
                 dict = {}
                 id= elements[2]
-                for i in range(3, elements.size() , 2):
+                for i in range(3,len(elements) , 2):
                     kkey = elements[i]
                     vval = elements[i+1]
                     dict[kkey] =vval
