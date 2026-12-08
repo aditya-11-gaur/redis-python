@@ -1,10 +1,10 @@
 import socket 
 import asyncio
+import time
 
 store = {}
 
 async def handle_connection(reader , writer):
-
    
     try :
         while True:
@@ -32,19 +32,23 @@ async def handle_connection(reader , writer):
             elif elements[0] == "SET":
                 key = elements[1]
                 value = elements[2]
-                store[key] = value
+                expiry = -1
+                if len(elements) > 3 : 
+                    expiry = elements[4] + int(time.time()*1000)
+                store[key] = [value , expiry]
                 writer.write(b"+OK\r\n")
             elif elements[0] == "GET":
                 key= elements[1]
                 if key not in store:
-                   await writer.write(b"$-1\r\n")
+                   writer.write(b"$-1\r\n")
                 else :
-                    value = store[key]
-                    response = f"${len(value)}\r\n{value}\r\n".encode()
-                    writer.write(response)
-
-
-
+                    value = store[key][0]
+                    expiry = store[key][1]
+                    if (expiry >=  int(time.time()*1000)) or (expiry == -1):
+                        response = f"${len(value)}\r\n{value}\r\n".encode()
+                        writer.write(response)
+                    else : 
+                        writer.write(b"$-1\r\n")    
             await writer.drain()
     except (ConnectionResetError , BrokenPipeError) :
         pass
