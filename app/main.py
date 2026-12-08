@@ -6,6 +6,16 @@ from itertools import islice
 
 store = {}
 list_store={}
+blocked_clients = {}
+
+async def handle_blocked_clients(list_key):
+      if list_key in blocked_clients :
+        waiters = blocked_clients[list_key]
+        while waiters and list_store[list_key]:
+            future = waiters.pop_left()
+            if not future.done():
+                future.set_result(list_store[list_key].popleft())
+    
 
 async def handle_connection(reader , writer):
    
@@ -64,6 +74,10 @@ async def handle_connection(reader , writer):
                 response = f":{len(list_store[list_key])}\r\n".encode()
                 writer.write(response)
 
+                handle_blocked_clients(list_key)
+
+              
+
             elif elements[0] == "LRANGE":
                 list_key = elements[1]
                 start = int(elements[2])
@@ -89,6 +103,8 @@ async def handle_connection(reader , writer):
                             writer.write(f"{item}\r\n".encode()) #fix requred 
                     else : 
                         writer.write(empty_response)
+
+
             elif elements[0] == "LPUSH":    
                 list_key = elements[1]
                 if list_key not in list_store:
@@ -104,6 +120,10 @@ async def handle_connection(reader , writer):
 
                 response = f":{len(list_store[list_key])}\r\n".encode()
                 writer.write(response)
+
+                handle_blocked_clients(list_key)
+
+
             elif elements[0] =="LLEN":
                 list_key= elements[1]
                 if list_key not in list_store:
@@ -124,6 +144,31 @@ async def handle_connection(reader , writer):
                     for i in range(count):
                         left_item = list_store[list_key].popleft()
                         writer.write(f"${len(left_item)}\r\n{left_item}\r\n".encode())
+            elif elements[0] == "BLPOP":
+                list_key= elements[1]
+                timeout = float(elements[2])
+              
+               
+                if list_key not in list_store or len(list_store[list_key]) < 1 :
+                    if list_key not in blocked_clients:
+                        blocked_clients[list_key] = deque()
+                    future = asyncio.get_running_loop().create_future()
+                    blocked_clients[list_key].append(future)
+
+                    try : 
+                        if timeout == 0 :
+                            item = await future
+                        else : 
+                            item = await future.wait_for(future , timeout=timeout)
+
+                        writer.write(f"${len(item)}\r\n{item}\r\n".encode())
+
+                    except asyncio.TimeoutError:
+                        writer.write(b"$-1\r\n")
+                    
+                else :
+                    left_item = list_store[list_key].popleft()
+                    writer.write(f"${len(left_item)}\r\n{left_item}\r\n".encode())
 
 
             await writer.drain()
