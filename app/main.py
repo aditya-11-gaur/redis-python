@@ -115,7 +115,8 @@ async def handle_connection(reader , writer):
                 count = 1
                 if len(elements) > 2 :
                     count = int(elements[2])
-                if list_key not in list_store or len(list_store[list_key]) < count:
+                    count =min(count , len(list_store[list_key]))
+                if list_key not in list_store :
                     writer.write(b"$-1\r\n")
                 else :
                     if count > 1 :
