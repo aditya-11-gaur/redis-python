@@ -84,7 +84,7 @@ async def handle_connection(reader , writer):
                     if start < len(deq) and end >= 0 and start <= end:
                         writer.write(f"*{end-start+1}\r\n".encode())
                         result = list(islice(deq , start , end+1))
-                        for item in result
+                        for item in result:
                             writer.write(f"${len(item)}\r\n".encode())
                             writer.write(f"{item}\r\n".encode()) #fix requred 
                     else : 
