@@ -169,11 +169,12 @@ async def handle_connection(reader , writer):
                     writer.write(f"${len(left_item)}\r\n{left_item}\r\n".encode())
             elif elements[0] == "TYPE":
                 key = elements[1]
-                if key not in store:
-                    writer.write("+none\r\n")
-                else :
-                    val_type = type(store[key][0]).__name__
-                    writer.write(f"+{val_type}\r\n".encode())
+                if (key in store) and (store[key][1] > time.time()*1000):
+                    writer.write(b"+string\r\n")
+                elif key in list_store:
+                    writer.write(b"+listr\r\n")
+                else:
+                    writer.write(b"+none\r\n")
 
 
             await writer.drain()
