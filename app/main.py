@@ -6,6 +6,7 @@ from itertools import islice
 
 store = {}
 list_store={}
+stream_store={}
 blocked_clients = {}
 
 async def handle_blocked_clients(list_key):
@@ -175,7 +176,21 @@ async def handle_connection(reader , writer):
                     writer.write(b"+list\r\n")
                 else:
                     writer.write(b"+none\r\n")
+            elif elements[0] == "XADD":
+                stream_key= elements[1]
+                if stream_key not in stream_store:
+                    stream_store[stream_key] = []
 
+                stream = stream_store[stream_key]
+                dict = {}
+                id= elements[2]
+                for i in range(3, elements.size() , 2):
+                    kkey = elements[i]
+                    vval = elements[i+1]
+                    dict[kkey] =vval
+                stream.append( ( id , dict) )
+
+                writer.write(f"${len(id)}\r\n{id}\r\n")
 
             await writer.drain()
     except (ConnectionResetError , BrokenPipeError) :
