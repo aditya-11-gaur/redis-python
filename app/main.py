@@ -164,7 +164,7 @@ async def handle_connection(reader , writer):
                         writer.write(f"${len(list_key)}\r\n{list_key}\r\n${len(item)}\r\n{item}\r\n".encode())
 
                     except asyncio.TimeoutError:
-                        writer.write(b"$-1\r\n")
+                        writer.write(b"*-1\r\n")
                     
                 else :
                     left_item = list_store[list_key].popleft()
