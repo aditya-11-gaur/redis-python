@@ -52,13 +52,13 @@ async def handle_connection(reader , writer):
                         writer.write(b"$-1\r\n") 
             elif elements[0] == "RPUSH":
                 list_key= elements[1]
-                new_element = elements[2]
+                new_elements = elements[2 : -1]
 
                 if list_key not in list_store:
                     list_store[list_key] = []
                 
                 
-                list_store[list_key].append(new_element)
+                list_store[list_key].extend(new_elements)
                 response = f":{len(list_store[list_key])}\r\n".encode()
                 writer.write(response)
 
