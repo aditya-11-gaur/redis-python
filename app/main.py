@@ -264,9 +264,9 @@ async def handle_connection(reader , writer):
                     for key in dict :  
                         writer.write(f"${len(key)}\r\n{key}\r\n${len(dict[key])}\r\n{dict[key]}\r\n".encode())
             elif elements[0] == "XREAD":
-                stream_key= elements[1]
+                stream_key= elements[2]
                 stream = stream_store.get(stream_key,[])
-                item_id = elements[2]
+                item_id = elements[3]
                 right = bisect_right(stream , item_id , key = lambda item : item[0])
 
                 writer.write(b"*1\r\n*2\r\n")
