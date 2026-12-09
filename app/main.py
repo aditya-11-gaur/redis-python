@@ -248,7 +248,7 @@ async def handle_connection(reader , writer):
                 stream_key = elements[1]
                 stream = stream_store.get(stream_key,[])
                 start_id = parse_xrange_id(elements[2] , 0)
-                end_id =  parse_xrange_id(elements[2] , 1)
+                end_id =  parse_xrange_id(elements[3] , 1)
 
                 left = bisect_left(stream , start_id , key = lambda item : item[0])
                 right = bisect_right(stream , end_id , key = lambda item : item[0])
@@ -262,7 +262,7 @@ async def handle_connection(reader , writer):
                     dict = stream_item[1]
                     writer.write(f"*{len(dict)*2}\r\n".encode())
                     for key in dict :  
-                        writer.write(f"${len(key)}\r\n{key}\r\n${len(dict[key])}\r\n{dict[key]}\r\n")
+                        writer.write(f"${len(key)}\r\n{key}\r\n${len(dict[key])}\r\n{dict[key]}\r\n".encode())
 
 
             await writer.drain()
