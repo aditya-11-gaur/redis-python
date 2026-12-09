@@ -258,7 +258,7 @@ async def handle_connection(reader , writer):
                 for stream_item in stream[left:right]:
                     writer.write(f"*{len(stream_item)}\r\n".encode())
                     item_id= str(stream_item[0][0]) + "-" + str(stream_item[0][1])
-                    writer.write(f"${len(item_id)}\r\n{item_id}".encode())
+                    writer.write(f"${len(item_id)}\r\n{item_id}\r\n".encode())
                     dict = stream_item[1]
                     writer.write(f"*{len(dict)*2}\r\n".encode())
                     for key in dict :  
