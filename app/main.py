@@ -196,11 +196,10 @@ async def handle_connection(reader , writer):
 
                 prev_id_time = 0
                 prev_id_seq_num = 0
-                prev_id="0-0"
-                if len(stream) > 0 :
-                    prev_id = stream[-1][0]
-                    prev_id_time = int(prev_id.split("-")[0])
-                    prev_id_seq_num = int(prev_id.split("-")[1])
+                
+                if len(stream) > 0 : 
+                    prev_id_time = stream[-1][0][0]
+                    prev_id_seq_num = stream[-1][0][1]
 
 
                 id= elements[2]
@@ -221,10 +220,7 @@ async def handle_connection(reader , writer):
                 else :
                     id_seq_num = int(id_seq_num)
 
-                if id_time == "*":
-                    pass
-                else :
-                    id_time = int(id_time)
+               
 
                 id = str(id_time) + "-" + str(id_seq_num)
                 
