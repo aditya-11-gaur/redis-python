@@ -266,20 +266,23 @@ async def handle_connection(reader , writer):
             elif elements[0] == "XREAD":
                 stream_key= elements[2]
                 stream = stream_store.get(stream_key,[])
-                item_id = elements[3]
+                item_id = parse_xrange_id(elements[3] ,is_end=False)
                 right = bisect_right(stream , item_id , key = lambda item : item[0])
 
-                writer.write(b"*1\r\n*2\r\n")
-                writer.write(f"${len(stream_key)}\r\n{stream_key}\r\n".encode())
-                writer.write(f"*{len(stream) - right}\r\n".encode())
-                for stream_item in stream[right:]:
-                    writer.write(b"*2\r\n")
-                    item_id = str(stream_item[0][0]) + "-" + str(stream_item[0][1])
-                    writer.write(f"${len(item_id)}\r\n{item_id}\r\n".encode())
-                    dict = stream_item[1]
-                    writer.write(f"*{len(dict)*2}\r\n".encode())
-                    for key in dict:
-                        writer.write(f"${len(key)}\r\n{key}\r\n${len(dict[key])}\r\n{dict[key]}\r\n".encode())
+                if right == len(stream):
+                    writer.write("*-1\r\n")
+                else :
+                    writer.write(b"*1\r\n*2\r\n")
+                    writer.write(f"${len(stream_key)}\r\n{stream_key}\r\n".encode())
+                    writer.write(f"*{len(stream) - right}\r\n".encode())
+                    for stream_item in stream[right:]:
+                        writer.write(b"*2\r\n")
+                        item_id = str(stream_item[0][0]) + "-" + str(stream_item[0][1])
+                        writer.write(f"${len(item_id)}\r\n{item_id}\r\n".encode())
+                        dict = stream_item[1]
+                        writer.write(f"*{len(dict)*2}\r\n".encode())
+                        for key in dict:
+                            writer.write(f"${len(key)}\r\n{key}\r\n${len(dict[key])}\r\n{dict[key]}\r\n".encode())
 
 
 
