@@ -22,6 +22,8 @@ def parse_xrange_id(raw_id , is_end=False):
 
     if raw_id == "-":
         return (0,0)
+    elif raw_id == "+":
+        return (float("inf") , float("inf"))
     elif "-"  in raw_id :
         return (int(raw_id.split("-")[0]) , int(raw_id.split("-")[1]))  
     else :
