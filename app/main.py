@@ -3,6 +3,7 @@ import asyncio
 import time
 from collections import deque
 from itertools import islice
+from bisect import bisect_left, bisect_right
 
 store = {}
 list_store={}
@@ -16,6 +17,13 @@ async def handle_blocked_clients(list_key):
             future = waiters.popleft()
             if not future.done():
                 future.set_result(list_store[list_key].popleft())
+
+async def parse_xrange_id(raw_id , is_end=False):
+
+    if "-"  in raw_id :
+        return (int(raw_id.split("-")[0]) , int(raw_id.split("-")[1]))  
+    else :
+        return (int(raw_id) ,  float("inf") if is_end else 0 )
     
 
 async def handle_connection(reader , writer):
@@ -235,6 +243,27 @@ async def handle_connection(reader , writer):
                     writer.write(f"${len(id)}\r\n{id}\r\n".encode())
                 else : 
                     writer.write(f"-ERR The ID specified in XADD is equal or smaller than the target stream top item\r\n".encode())
+
+            elif elements[0] == "XRANGE":
+                stream_key = elements[1]
+                stream = stream_store.get(stream_key,[])
+                start_id = parse_xrange_id(elements[2] , 0)
+                end_id =  parse_xrange_id(elements[2] , 1)
+
+                left = bisect_left(stream , start_id , key = lambda item : item[0])
+                right = bisect_right(stream , end_id , key = lambda item : item[0])
+
+                writer.write(f"*{max(0, right-left)}\r\n".encode())
+
+                for stream_item in stream[left:right]:
+                    writer.write(f"*{len(stream_item)}\r\n".encode())
+                    item_id= str(stream_item[0][0]) + "-" + str(stream_item[0][1])
+                    writer.write(f"${len(item_id)}\r\n{item_id}".encode())
+                    dict = stream_item[1]
+                    writer.write(f"*{len(dict)*2}\r\n".encode())
+                    for key in dict :  
+                        writer.write(f"${len(key)}\r\n{key}\r\n${len(dict[key])}\r\n{dict[key]}\r\n")
+
 
             await writer.drain()
     except (ConnectionResetError , BrokenPipeError) :
