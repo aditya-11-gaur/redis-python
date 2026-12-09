@@ -18,7 +18,7 @@ async def handle_blocked_clients(list_key):
             if not future.done():
                 future.set_result(list_store[list_key].popleft())
 
-async def parse_xrange_id(raw_id , is_end=False):
+def parse_xrange_id(raw_id , is_end=False):
 
     if "-"  in raw_id :
         return (int(raw_id.split("-")[0]) , int(raw_id.split("-")[1]))  
