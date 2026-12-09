@@ -21,7 +21,7 @@ async def handle_blocked_clients(list_key):
 def parse_xrange_id(raw_id , is_end=False):
 
     if raw_id == "-":
-        return "0-0"
+        return (0,0)
     elif "-"  in raw_id :
         return (int(raw_id.split("-")[0]) , int(raw_id.split("-")[1]))  
     else :
