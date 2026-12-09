@@ -238,7 +238,7 @@ async def handle_connection(reader , writer):
                         kkey = elements[i]
                         vval = elements[i+1]
                         dict[kkey] =vval
-                    stream.append( ( id , dict) )
+                    stream.append( ( (int(id.split("-")[0]) , int(id.split("-")[1])) , dict) )
 
                     writer.write(f"${len(id)}\r\n{id}\r\n".encode())
                 else : 
