@@ -325,9 +325,16 @@ async def handle_connection(reader , writer):
             elif elements[0] == "XREAD" and elements[1].upper() == "BLOCK":
                 timeout = int(elements[2]) / 1000
                 stream_key = elements[4]
-                item_id = ( int(elements[5].split("-")[0])  , int(elements[5].split("-")[1]))
-                
                 stream = stream_store.get(stream_key , [])
+                
+                if elements[5] == "$":
+                    item_id = (0,0)
+                    if len(stream)>0:
+                        item_id= stream[-1][0]
+                else :  
+                    item_id = ( int(elements[5].split("-")[0])  , int(elements[5].split("-")[1]))
+                
+                
                 right = bisect_right(stream , item_id , key = lambda item : item[0])
 
 
