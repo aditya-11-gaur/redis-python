@@ -4,11 +4,16 @@ import time
 from collections import deque
 from itertools import islice
 from bisect import bisect_left, bisect_right
+import heapq
+from itertools import count
 
+
+waiter_seq = count() # for heap 
 store = {}
 list_store={}
 stream_store={}
 blocked_clients = {}
+blocked_stream_clients = {}
 
 async def handle_blocked_clients(list_key):
       if list_key in blocked_clients :
@@ -17,6 +22,28 @@ async def handle_blocked_clients(list_key):
             future = waiters.popleft()
             if not future.done():
                 future.set_result(list_store[list_key].popleft())
+
+async def handle_stream_blocked_clients(stream_key ,curr_id , idx):
+      if stream_key in blocked_stream_clients :
+        waiters_heap = blocked_stream_clients[stream_key]
+        while waiters_heap and waiters_heap[0][0] < curr_id :
+            future = waiters_heap[0][2]
+            heapq.heappop(waiters_heap)
+            if not future.done():
+                future.set_result([stream_store[stream_key][idx]])
+
+async def xread_response(stream_key , resp_stream , writer):
+    writer.write(b"*2\r\n")
+    writer.write(f"${len(stream_key)}\r\n{stream_key}\r\n".encode())
+    writer.write(f"*{len(resp_stream)}\r\n".encode())
+    for stream_item in resp_stream:
+        writer.write(b"*2\r\n")
+        item_id = str(stream_item[0][0]) + "-" + str(stream_item[0][1])
+        writer.write(f"${len(item_id)}\r\n{item_id}\r\n".encode())
+        dict = stream_item[1]
+        writer.write(f"*{len(dict)*2}\r\n".encode())
+        for key in dict:
+            writer.write(f"${len(key)}\r\n{key}\r\n${len(dict[key])}\r\n{dict[key]}\r\n".encode())
 
 def parse_xrange_id(raw_id , is_end=False):
 
@@ -238,7 +265,10 @@ async def handle_connection(reader , writer):
                         kkey = elements[i]
                         vval = elements[i+1]
                         dict[kkey] =vval
-                    stream.append( ( (int(id.split("-")[0]) , int(id.split("-")[1])) , dict) )
+                    curr_id = (int(id.split("-")[0]) , int(id.split("-")[1]))
+                    stream.append( ( curr_id , dict) )
+                    await handle_stream_blocked_clients(stream_key,curr_id , len(stream)-1)
+
 
                     writer.write(f"${len(id)}\r\n{id}\r\n".encode())
                 else : 
@@ -263,7 +293,7 @@ async def handle_connection(reader , writer):
                     writer.write(f"*{len(dict)*2}\r\n".encode())
                     for key in dict :  
                         writer.write(f"${len(key)}\r\n{key}\r\n${len(dict[key])}\r\n{dict[key]}\r\n".encode())
-            elif elements[0] == "XREAD":
+            elif elements[0] == "XREAD" and elements[1].upper() == "STREAMS":
                 total_streams = (len(elements)- 2 )//2
                 stream_keys = elements[2: 2 + total_streams]
                 item_ids = elements[2+total_streams : 2+2*total_streams ]
@@ -290,17 +320,37 @@ async def handle_connection(reader , writer):
                     for r in results:
                         stream_key = r[0]
                         resp_stream = r[1]
-                        writer.write(b"*2\r\n")
-                        writer.write(f"${len(stream_key)}\r\n{stream_key}\r\n".encode())
-                        writer.write(f"*{len(resp_stream)}\r\n".encode())
-                        for stream_item in resp_stream:
-                            writer.write(b"*2\r\n")
-                            item_id = str(stream_item[0][0]) + "-" + str(stream_item[0][1])
-                            writer.write(f"${len(item_id)}\r\n{item_id}\r\n".encode())
-                            dict = stream_item[1]
-                            writer.write(f"*{len(dict)*2}\r\n".encode())
-                            for key in dict:
-                                writer.write(f"${len(key)}\r\n{key}\r\n${len(dict[key])}\r\n{dict[key]}\r\n".encode())
+                        await xread_response(stream_key , resp_stream , writer)
+                       
+            elif elements[0] == "XREAD" and elements[1].upper() == "BLOCK":
+                timeout = int(elements[2]) / 1000
+                stream_key = elements[4]
+                item_id = ( int(elements[5].split("-")[0])  , int(elements[5].split("-")[1]))
+                
+                stream = stream_store.get(stream_key , [])
+                right = bisect_right(stream , item_id , key = lambda item : item[0])
+
+
+                if(right == len(stream)):
+                    if stream_key not in blocked_stream_clients:
+                        blocked_stream_clients[stream_key] = []
+                    future = asyncio.get_running_loop().create_future()
+                    heap = blocked_stream_clients[stream_key]
+                    heapq.heappush(heap , (item_id , next(waiter_seq) ,  future))
+                   
+                    try :
+                        if timeout == 0:
+                            resp_stream = await future
+                        else :
+                            resp_stream = await asyncio.wait_for(future , timeout=timeout)
+                        writer.write(b"*1\r\n")
+                        await xread_response(stream_key , resp_stream , writer )
+                    except asyncio.TimeoutError:
+                        writer.write(b"*-1\r\n")
+                else :
+                    writer.write(b"*1\r\n")
+                    await xread_response(stream_key , stream[right:] , writer)
+
 
 
 
