@@ -368,8 +368,7 @@ async def handle_connection(reader , writer):
                 else :
                     val+=1
                     store[key] = str(val)
-                    writer.write(f":{val}\r\n".encode())
-                writer.write(f":{store[key]}\r\n".encode())
+                    writer.write(f":{store[key]}\r\n".encode())
 
 
 
