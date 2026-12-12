@@ -359,7 +359,7 @@ async def handle_connection(reader , writer):
                     await xread_response(stream_key , stream[right:] , writer)
             elif elements[0] == "INCR":
                 key = elements[1]
-                if key in store : 
+                if key not in store : 
                     store[key] = 0
                 store[key] = store[key] + 1
                 writer.write(f":{store[key]}\r\n".encode())
