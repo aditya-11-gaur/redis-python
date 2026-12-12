@@ -360,8 +360,8 @@ async def handle_connection(reader , writer):
             elif elements[0] == "INCR":
                 key = elements[1]
                 if key not in store : 
-                    store[key] = 0
-                store[key] = store[key] + 1
+                    store[key] = "0"
+                store[key] = str(int(store[key]) + 1)
                 writer.write(f":{store[key]}\r\n".encode())
 
 
