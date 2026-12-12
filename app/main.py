@@ -360,15 +360,15 @@ async def handle_connection(reader , writer):
             elif elements[0] == "INCR":
                 key = elements[1]
                 
-                raw_val = store.get(key, "0")
+                raw_val = store.get(key, ["0" , -1])
                 try : 
-                    val = int(raw_val)
+                    val = int(raw_val[0])
                 except: 
                     writer.write(b"-ERR value is not an integer or out of range\r\n")
                 else :
                     val+=1
-                    store[key] = str(val)
-                    writer.write(f":{store[key]}\r\n".encode())
+                    store[key] = [str(val) , raw_val[1]]
+                    writer.write(f":{store[key][0]}\r\n".encode())
 
 
 
