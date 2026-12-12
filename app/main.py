@@ -359,9 +359,16 @@ async def handle_connection(reader , writer):
                     await xread_response(stream_key , stream[right:] , writer)
             elif elements[0] == "INCR":
                 key = elements[1]
-                if key not in store : 
-                    store[key] = "0"
-                store[key] = str(int(store[key]) + 1)
+                
+                raw_val = store.get(key, "0")
+                try : 
+                    val = int(raw_val)
+                except: 
+                    writer.write(b"-ERR value is not an integer or out of range\r\n")
+                else :
+                    val+=1
+                    store[key] = str(val)
+                    writer.write(f":{val}\r\n".encode())
                 writer.write(f":{store[key]}\r\n".encode())
 
 
