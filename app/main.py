@@ -362,7 +362,7 @@ async def handle_connection(reader , writer):
                 if key in store : 
                     store[key] = 0
                 store[key] = store[key] + 1
-
+                writer.write(f":{store[key]}\r\n".encode())
 
 
 
