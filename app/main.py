@@ -396,8 +396,9 @@ async def handle_connection(reader , writer):
 
 
             elements[0] = elements[0].upper()
+            allowed_commands_after_multi = ["EXEC" , "DISCARD"]
 
-            if multi_flag == 1 and elements[0] != "EXEC" : 
+            if multi_flag == 1 and elements[0] not in allowed_commands_after_multi : 
                 command_queue.append(elements)
                 writer.write(b"+QUEUED\r\n")
                 continue
