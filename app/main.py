@@ -388,6 +388,7 @@ async def implement_command( writer , elements) :
 async def handle_connection(reader , writer):
     multi_flag = 0
     command_queue = deque()
+    client_watched_keys = set()
     client_id= next(client_seq)
     try :
         while True:
@@ -445,12 +446,14 @@ async def handle_connection(reader , writer):
                         if key not in watching_clients :
                             watching_clients[key] = set()
                         watching_clients[key].add(client_id)
+                        client_watched_keys.add(key)
                     writer.write(b"+OK\r\n")
             elif elements[0] == "UNWATCH":
-                for key in elements[1 : ]:
+                for key in client_watched_keys:
                     if key not in watching_clients:
                         continue
                     watching_clients[key].discard(client_id)
+                client_watched_keys.clear()
                 writer.write(b"+OK\r\n")
             elif multi_flag == 1 : 
                     command_queue.append(elements)
