@@ -379,7 +379,7 @@ async def implement_command( writer , elements) :
 async def handle_connection(reader , writer):
     multi_flag = 0
     command_queue = deque()
-    watched_keys = {}
+    watched_keys = []
     try :
         while True:
             data = await reader.readline()
