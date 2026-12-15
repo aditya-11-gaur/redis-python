@@ -17,7 +17,7 @@ stream_store={}
 blocked_clients = {}
 blocked_stream_clients = {}
 
-watching_clients = []
+watching_clients = {}
 client_dirty_flag = {}
 
 
