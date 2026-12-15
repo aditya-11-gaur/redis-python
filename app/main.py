@@ -427,7 +427,7 @@ async def handle_connection(reader , writer):
                     writer.write(b"+OK\r\n")
             elif elements[0] == "WATCH":
                 if multi_flag == 1:
-                    writer.writer(b"-ERR WATCH inside MULTI is not allowed\r\n")
+                    writer.write(b"-ERR WATCH inside MULTI is not allowed\r\n")
                 else :
                     for key in elements[1 :]:
                         watched_keys.append(key)
