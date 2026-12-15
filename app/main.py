@@ -380,6 +380,7 @@ async def implement_command( writer , elements) :
         else :
             val+=1
             store[key] = [str(val) , raw_val[1]]
+            mark_dirty(key)
             writer.write(f":{store[key][0]}\r\n".encode())
 
 
@@ -407,10 +408,8 @@ async def handle_connection(reader , writer):
             elements[0] = elements[0].upper()
             allowed_commands_after_multi = ["EXEC" , "DISCARD" , "WATCH"]
 
-            if multi_flag == 1 and elements[0] not in allowed_commands_after_multi : 
-                command_queue.append(elements)
-                writer.write(b"+QUEUED\r\n")
-            elif elements[0] == "MULTI":
+            
+            if elements[0] == "MULTI":
                 multi_flag = 1
                 writer.write(b"+OK\r\n")
             elif elements[0] == "EXEC":
@@ -447,6 +446,14 @@ async def handle_connection(reader , writer):
                             watching_clients[key] = set()
                         watching_clients[key].add(client_id)
                     writer.write(b"+OK\r\n")
+            elif elements[0] == "UNWATCH":
+                for key in elements[1 : ]:
+                    if key not in watching_clients:
+                        continue
+                    watching_clients[key].discard(client_id)
+            elif multi_flag == 1 : 
+                    command_queue.append(elements)
+                    writer.write(b"+QUEUED\r\n")
             else :
                 await implement_command(writer , elements)
 
