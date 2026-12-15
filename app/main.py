@@ -421,7 +421,6 @@ async def handle_connection(reader , writer):
                     responses = []
                     dirty_flag_val = client_dirty_flag.get(client_id,0)
                     if dirty_flag_val == 1 :
-                        client_dirty_flag[client_id] = 0
                         command_queue.clear()
                         writer.write(b"*-1\r\n")
                     else :
@@ -431,6 +430,13 @@ async def handle_connection(reader , writer):
                             await implement_command(buf,command)
                             responses.append(buf.getvalue())
                         write_array(writer , responses)
+                    
+                    client_dirty_flag[client_id] = 0
+                    for key in client_watched_keys:
+                        if key in watching_clients:
+                            watching_clients[key].discard[client_id]
+                    client_watched_keys.clear()
+                    
             elif elements[0] == "DISCARD":
                 if multi_flag == 0 :
                     writer.write(b"-ERR DISCARD without MULTI\r\n")
