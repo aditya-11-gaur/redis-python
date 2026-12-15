@@ -66,7 +66,6 @@ def write_array(writer, arr):
             encoded = val.encode()
             writer.write(f"${len(encoded)}\r\n".encode() + encoded + b"\r\n")
         elif isinstance(val, bytes):
-            # Writes pre-encoded RESP bytes directly (e.g., EXEC responses)
             writer.write(val)
         elif isinstance(val, int):
             writer.write(f":{val}\r\n".encode())
@@ -417,6 +416,12 @@ async def handle_connection(reader , writer):
                         await implement_command(buf,command)
                         responses.append(buf.getvalue())
                     write_array(writer , responses)
+            elif elements[0] == "DISCARD":
+                if multi_flag == 0 :
+                    writer.write(b"-ERR DISCARD without MULTI\r\n")
+                else :
+                    command_queue.clear()
+                    writer.write(b"+OK\r\n")
             else :
                 await implement_command(writer , elements)
 
