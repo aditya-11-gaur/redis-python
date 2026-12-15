@@ -81,7 +81,7 @@ def write_array(writer, arr):
 
 
 def mark_dirty(key):
-    for client_id in watching_clients[key]:
+    for client_id in watching_clients.get(key , ()):
         client_dirty_flag[client_id] = 1
 
 async def implement_command( writer , elements) : 
