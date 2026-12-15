@@ -15,6 +15,9 @@ stream_store={}
 blocked_clients = {}
 blocked_stream_clients = {}
 
+multi_flag = 0
+command_queue = deque()
+
 async def handle_blocked_clients(list_key):
       if list_key in blocked_clients :
         waiters = blocked_clients[list_key]
@@ -73,6 +76,11 @@ async def handle_connection(reader , writer):
                 num_bytes = int(data[1:-2])
                 element = await reader.readexactly(num_bytes + 2)
                 elements.append(element[:-2].decode())
+
+            if multi_flag : 
+                command_queue.append(elements)
+                writer.write(b"+QUEUED\r\n")
+                continue
 
             elements[0] = elements[0].upper()
 
@@ -369,7 +377,9 @@ async def handle_connection(reader , writer):
                     val+=1
                     store[key] = [str(val) , raw_val[1]]
                     writer.write(f":{store[key][0]}\r\n".encode())
-
+            elif elements[0] == "MULTI":
+                multi_flag = 1
+                writer.write(b"+OK\r\n")
 
 
             await writer.drain()
