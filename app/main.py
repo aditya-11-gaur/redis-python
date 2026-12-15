@@ -437,6 +437,7 @@ async def handle_connection(reader , writer):
                 else :
                     multi_flag =0
                     command_queue.clear()
+                    client_dirty_flag[client_id] = 0
                     writer.write(b"+OK\r\n")
             elif elements[0] == "WATCH":
                 if multi_flag == 1:
@@ -454,6 +455,7 @@ async def handle_connection(reader , writer):
                         continue
                     watching_clients[key].discard(client_id)
                 client_watched_keys.clear()
+                client_dirty_flag[client_id] = 0
                 writer.write(b"+OK\r\n")
             elif multi_flag == 1 : 
                     command_queue.append(elements)
