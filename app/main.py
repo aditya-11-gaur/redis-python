@@ -77,7 +77,7 @@ async def handle_connection(reader , writer):
                 element = await reader.readexactly(num_bytes + 2)
                 elements.append(element[:-2].decode())
 
-            if multi_flag : 
+            if multi_flag == 1 : 
                 command_queue.append(elements)
                 writer.write(b"+QUEUED\r\n")
                 continue
