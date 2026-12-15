@@ -84,6 +84,14 @@ def mark_dirty(key):
     for client_id in watching_clients.get(key , ()):
         client_dirty_flag[client_id] = 1
 
+
+def implement_unwatch(client_id , client_watched_keys):
+    client_dirty_flag[client_id] = 0
+    for key in client_watched_keys:
+        if key in watching_clients:
+            watching_clients[key].discard(client_id)
+    client_watched_keys.clear()
+
 async def implement_command( writer , elements) : 
 
 
@@ -430,20 +438,14 @@ async def handle_connection(reader , writer):
                             await implement_command(buf,command)
                             responses.append(buf.getvalue())
                         write_array(writer , responses)
-                    
-                    client_dirty_flag[client_id] = 0
-                    for key in client_watched_keys:
-                        if key in watching_clients:
-                            watching_clients[key].discard[client_id]
-                    client_watched_keys.clear()
-                    
+                    implement_unwatch(client_id,client_watched_keys)
             elif elements[0] == "DISCARD":
                 if multi_flag == 0 :
                     writer.write(b"-ERR DISCARD without MULTI\r\n")
                 else :
                     multi_flag =0
                     command_queue.clear()
-                    client_dirty_flag[client_id] = 0
+                    implement_unwatch(client_id,client_watched_keys)
                     writer.write(b"+OK\r\n")
             elif elements[0] == "WATCH":
                 if multi_flag == 1:
@@ -456,12 +458,7 @@ async def handle_connection(reader , writer):
                         client_watched_keys.add(key)
                     writer.write(b"+OK\r\n")
             elif elements[0] == "UNWATCH":
-                for key in client_watched_keys:
-                    if key not in watching_clients:
-                        continue
-                    watching_clients[key].discard(client_id)
-                client_watched_keys.clear()
-                client_dirty_flag[client_id] = 0
+                implement_unwatch(client_id,client_watched_keys)
                 writer.write(b"+OK\r\n")
             elif multi_flag == 1 : 
                     command_queue.append(elements)
