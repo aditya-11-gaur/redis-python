@@ -421,6 +421,7 @@ async def handle_connection(reader , writer):
                 if multi_flag == 0 :
                     writer.write(b"-ERR DISCARD without MULTI\r\n")
                 else :
+                    multi_flag =0
                     command_queue.clear()
                     writer.write(b"+OK\r\n")
             else :
