@@ -451,6 +451,7 @@ async def handle_connection(reader , writer):
                     if key not in watching_clients:
                         continue
                     watching_clients[key].discard(client_id)
+                writer.write(b"+OK\r\n")
             elif multi_flag == 1 : 
                     command_queue.append(elements)
                     writer.write(b"+QUEUED\r\n")
