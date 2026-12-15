@@ -424,6 +424,8 @@ async def handle_connection(reader , writer):
                     multi_flag =0
                     command_queue.clear()
                     writer.write(b"+OK\r\n")
+            elif elements[0] == "WATCH":
+                writer.write(b"+OK\r\n")
             else :
                 await implement_command(writer , elements)
 
