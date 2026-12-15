@@ -1,5 +1,6 @@
 import socket 
 import asyncio
+import io
 import time
 from collections import deque
 from itertools import islice
@@ -15,7 +16,7 @@ stream_store={}
 blocked_clients = {}
 blocked_stream_clients = {}
 
-command_queue = deque()
+
 
 async def handle_blocked_clients(list_key):
       if list_key in blocked_clients :
@@ -57,10 +58,328 @@ def parse_xrange_id(raw_id , is_end=False):
         return (int(raw_id.split("-")[0]) , int(raw_id.split("-")[1]))  
     else :
         return (int(raw_id) ,  float("inf") if is_end else 0 )
+
+def write_array(writer, arr):
+    writer.write(f"*{len(arr)}\r\n".encode())
+    for val in arr:
+        if isinstance(val, str):
+            encoded = val.encode()
+            writer.write(f"${len(encoded)}\r\n".encode() + encoded + b"\r\n")
+        elif isinstance(val, bytes):
+            # Writes pre-encoded RESP bytes directly (e.g., EXEC responses)
+            writer.write(val)
+        elif isinstance(val, int):
+            writer.write(f":{val}\r\n".encode())
+        elif val is None:
+            writer.write(b"$-1\r\n")
+        elif isinstance(val, (list, tuple)):
+            write_array(writer, val)
+        else:
+            raise TypeError(f"Unsupported RESP type: {type(val)}")
+
     
+async def implement_command( writer , elements) : 
+
+
+    if elements[0] == "PING":
+        writer.write(b"+PONG\r\n")
+    elif elements[0] == "ECHO" :
+        msg= elements[1]
+        response = f"${len(msg)}\r\n{msg}\r\n".encode()
+        writer.write(response)
+    elif elements[0] == "SET":
+        key = elements[1]
+        value = elements[2]
+        expiry = -1
+        if len(elements) > 3 : 
+            expiry = int(elements[4]) + int(time.time()*1000)
+        store[key] = [value , expiry]
+        writer.write(b"+OK\r\n")
+    elif elements[0] == "GET":
+        key= elements[1]
+        if key not in store:
+            writer.write(b"$-1\r\n")
+        else :
+            value = store[key][0]
+            expiry = store[key][1]
+            if (expiry >=  int(time.time()*1000)) or (expiry == -1):
+                response = f"${len(value)}\r\n{value}\r\n".encode()
+                writer.write(response)
+            else : 
+                writer.write(b"$-1\r\n") 
+    elif elements[0] == "RPUSH":
+        list_key= elements[1]
+        new_elements = elements[2 :]
+
+        if list_key not in list_store:
+            list_store[list_key] = deque()
+        
+        
+        list_store[list_key].extend(new_elements)
+        response = f":{len(list_store[list_key])}\r\n".encode()
+        writer.write(response)
+
+        await handle_blocked_clients(list_key)
+
+    elif elements[0] == "LRANGE":
+        list_key = elements[1]
+        start = int(elements[2])
+        end = int(elements[3])
+        
+        empty_response = b"*0\r\n"
+        if list_key not in list_store : 
+            writer.write(empty_response)
+        else :
+            deq = list_store[list_key]
+            if start < 0 :
+                start = len(deq) + start
+            if end < 0 : 
+                end = len(deq) + end
+            start = max(0 ,start)
+            end = min(end ,len(deq) - 1)
+
+            if start < len(deq) and end >= 0 and start <= end:
+                writer.write(f"*{end-start+1}\r\n".encode())
+                result = list(islice(deq , start , end+1))
+                for item in result:
+                    writer.write(f"${len(item)}\r\n".encode())
+                    writer.write(f"{item}\r\n".encode()) #fix requred 
+            else : 
+                writer.write(empty_response)
+
+
+    elif elements[0] == "LPUSH":    
+        list_key = elements[1]
+        if list_key not in list_store:
+            list_store[list_key] = deque()
+        deq = list_store[list_key]
+        new_elements = elements[2 : ]
+        deq.extendleft(new_elements)
+
+        # ideally we should use deque here as that is o(1) in both ends and o(n) in middle lookups
+        # and middle lookups are rare in redis 
+        # the best thing to use is to make chunks out of the list and each chunk is a deque
+        # that keeps append prepend o(1) and middle parts as o(root n) => Square root decomposition.
+
+        response = f":{len(list_store[list_key])}\r\n".encode()
+        writer.write(response)
+
+        await handle_blocked_clients(list_key)
+
+
+    elif elements[0] =="LLEN":
+        list_key= elements[1]
+        if list_key not in list_store:
+            writer.write(b":0\r\n")
+        else :
+            writer.write(f":{len(list_store[list_key])}\r\n".encode())
+    elif elements[0] == "LPOP":
+        list_key = elements[1]
+        count = 1
+        if len(elements) > 2 :
+            count = int(elements[2])
+            count =min(count , len(list_store[list_key]))
+        if list_key not in list_store :
+            writer.write(b"$-1\r\n")
+        else :
+            if count > 1 :
+                writer.write(f"*{count}\r\n".encode())
+            for i in range(count):
+                left_item = list_store[list_key].popleft()
+                writer.write(f"${len(left_item)}\r\n{left_item}\r\n".encode())
+    elif elements[0] == "BLPOP":
+        list_key= elements[1]
+        timeout = float(elements[2])
+        
+        
+        if list_key not in list_store or len(list_store[list_key]) < 1 :
+            if list_key not in blocked_clients:
+                blocked_clients[list_key] = deque()
+            future = asyncio.get_running_loop().create_future()
+            blocked_clients[list_key].append(future)
+
+            try : 
+                if timeout == 0 :
+                    item = await future
+                else : 
+                    item = await asyncio.wait_for(future , timeout=timeout)
+                writer.write(f"*2\r\n".encode())
+                writer.write(f"${len(list_key)}\r\n{list_key}\r\n${len(item)}\r\n{item}\r\n".encode())
+
+            except asyncio.TimeoutError:
+                writer.write(b"*-1\r\n")
+            
+        else :
+            left_item = list_store[list_key].popleft()
+            writer.write(f"${len(left_item)}\r\n{left_item}\r\n".encode())
+    elif elements[0] == "TYPE":
+        key = elements[1]
+        if (key in store) and (store[key][1] > time.time()*1000 or store[key][1] == -1):
+            writer.write(b"+string\r\n")
+        elif key in list_store:
+            writer.write(b"+list\r\n")
+        elif key in stream_store:
+            writer.write(b"+stream\r\n")
+        else:
+            writer.write(b"+none\r\n")
+    elif elements[0] == "XADD":
+        stream_key= elements[1]
+        if stream_key not in stream_store:
+            stream_store[stream_key] = []
+
+        stream = stream_store[stream_key]
+        dict = {}
+
+        prev_id_time = 0
+        prev_id_seq_num = 0
+        
+        if len(stream) > 0 : 
+            prev_id_time = stream[-1][0][0]
+            prev_id_seq_num = stream[-1][0][1]
+
+
+        id= elements[2]
+        if(id == "*"):
+            i_time = int(time.time()*1000)
+            id = str(i_time) + "-*"
+        id_time = int(id.split("-")[0])
+        id_seq_num = id.split("-")[1]
+
+        if id_seq_num == "*" :
+            id_seq_num = 0
+            if int(id_time) == 0 :
+                id_seq_num = 1
+
+            if prev_id_time == int(id_time):
+                id_seq_num = prev_id_seq_num + 1
+        
+        else :
+            id_seq_num = int(id_seq_num)
+
+        
+
+        id = str(id_time) + "-" + str(id_seq_num)
+        
+        
+    
+        if id == "0-0":
+            writer.write(b"-ERR The ID specified in XADD must be greater than 0-0\r\n")
+        elif prev_id_time < id_time or (prev_id_time == id_time  and prev_id_seq_num < id_seq_num ): 
+
+            for i in range(3,len(elements) , 2):
+                kkey = elements[i]
+                vval = elements[i+1]
+                dict[kkey] =vval
+            curr_id = (int(id.split("-")[0]) , int(id.split("-")[1]))
+            stream.append( ( curr_id , dict) )
+            await handle_stream_blocked_clients(stream_key,curr_id , len(stream)-1)
+
+
+            writer.write(f"${len(id)}\r\n{id}\r\n".encode())
+        else : 
+            writer.write(f"-ERR The ID specified in XADD is equal or smaller than the target stream top item\r\n".encode())
+
+    elif elements[0] == "XRANGE":
+        stream_key = elements[1]
+        stream = stream_store.get(stream_key,[])
+        start_id = parse_xrange_id(elements[2] , 0)
+        end_id =  parse_xrange_id(elements[3] , 1)
+
+        left = bisect_left(stream , start_id , key = lambda item : item[0])
+        right = bisect_right(stream , end_id , key = lambda item : item[0])
+
+        writer.write(f"*{max(0, right-left)}\r\n".encode())
+
+        for stream_item in stream[left:right]:
+            writer.write(f"*{len(stream_item)}\r\n".encode())
+            item_id= str(stream_item[0][0]) + "-" + str(stream_item[0][1])
+            writer.write(f"${len(item_id)}\r\n{item_id}\r\n".encode())
+            dict = stream_item[1]
+            writer.write(f"*{len(dict)*2}\r\n".encode())
+            for key in dict :  
+                writer.write(f"${len(key)}\r\n{key}\r\n${len(dict[key])}\r\n{dict[key]}\r\n".encode())
+    elif elements[0] == "XREAD" and elements[1].upper() == "STREAMS":
+        total_streams = (len(elements)- 2 )//2
+        stream_keys = elements[2: 2 + total_streams]
+        item_ids = elements[2+total_streams : 2+2*total_streams ]
+
+        
+        results=[]
+
+        for i in range(total_streams):
+            stream_key= stream_keys[i]
+            stream = stream_store.get(stream_key,[])
+            item_id = parse_xrange_id(item_ids[i] ,is_end=False)
+            right = bisect_right(stream , item_id , key = lambda item : item[0])
+
+            if right < len(stream):
+                results.append((stream_key, stream[right:]))
+                
+
+
+        if not results:
+            writer.write(b"*-1\r\n")
+        else : 
+            writer.write(f"*{len(results)}\r\n".encode())
+
+            for r in results:
+                stream_key = r[0]
+                resp_stream = r[1]
+                await xread_response(stream_key , resp_stream , writer)
+                
+    elif elements[0] == "XREAD" and elements[1].upper() == "BLOCK":
+        timeout = int(elements[2]) / 1000
+        stream_key = elements[4]
+        stream = stream_store.get(stream_key , [])
+        
+        if elements[5] == "$":
+            item_id = (0,0)
+            if len(stream)>0:
+                item_id= stream[-1][0]
+        else :  
+            item_id = ( int(elements[5].split("-")[0])  , int(elements[5].split("-")[1]))
+        
+        
+        right = bisect_right(stream , item_id , key = lambda item : item[0])
+
+
+        if(right == len(stream)):
+            if stream_key not in blocked_stream_clients:
+                blocked_stream_clients[stream_key] = []
+            future = asyncio.get_running_loop().create_future()
+            heap = blocked_stream_clients[stream_key]
+            heapq.heappush(heap , (item_id , next(waiter_seq) ,  future))
+            
+            try :
+                if timeout == 0:
+                    resp_stream = await future
+                else :
+                    resp_stream = await asyncio.wait_for(future , timeout=timeout)
+                writer.write(b"*1\r\n")
+                await xread_response(stream_key , resp_stream , writer )
+            except asyncio.TimeoutError:
+                writer.write(b"*-1\r\n")
+        else :
+            writer.write(b"*1\r\n")
+            await xread_response(stream_key , stream[right:] , writer)
+    elif elements[0] == "INCR":
+        key = elements[1]
+        
+        raw_val = store.get(key, ["0" , -1])
+        try : 
+            val = int(raw_val[0])
+        except: 
+            writer.write(b"-ERR value is not an integer or out of range\r\n")
+        else :
+            val+=1
+            store[key] = [str(val) , raw_val[1]]
+            writer.write(f":{store[key][0]}\r\n".encode())
+
+
 
 async def handle_connection(reader , writer):
     multi_flag = 0
+    command_queue = deque()
     try :
         while True:
             data = await reader.readline()
@@ -76,309 +395,31 @@ async def handle_connection(reader , writer):
                 element = await reader.readexactly(num_bytes + 2)
                 elements.append(element[:-2].decode())
 
-            if multi_flag == 1 : 
-                command_queue.append(elements)
-                writer.write(b"+QUEUED\r\n")
-                continue
 
             elements[0] = elements[0].upper()
 
-            if elements[0] == "PING":
-                writer.write(b"+PONG\r\n")
-            elif elements[0] == "ECHO" :
-                msg= elements[1]
-                response = f"${len(msg)}\r\n{msg}\r\n".encode()
-                writer.write(response)
-            elif elements[0] == "SET":
-                key = elements[1]
-                value = elements[2]
-                expiry = -1
-                if len(elements) > 3 : 
-                    expiry = int(elements[4]) + int(time.time()*1000)
-                store[key] = [value , expiry]
-                writer.write(b"+OK\r\n")
-            elif elements[0] == "GET":
-                key= elements[1]
-                if key not in store:
-                   writer.write(b"$-1\r\n")
-                else :
-                    value = store[key][0]
-                    expiry = store[key][1]
-                    if (expiry >=  int(time.time()*1000)) or (expiry == -1):
-                        response = f"${len(value)}\r\n{value}\r\n".encode()
-                        writer.write(response)
-                    else : 
-                        writer.write(b"$-1\r\n") 
-            elif elements[0] == "RPUSH":
-                list_key= elements[1]
-                new_elements = elements[2 :]
-
-                if list_key not in list_store:
-                    list_store[list_key] = deque()
-                
-                
-                list_store[list_key].extend(new_elements)
-                response = f":{len(list_store[list_key])}\r\n".encode()
-                writer.write(response)
-
-                await handle_blocked_clients(list_key)
-
-            elif elements[0] == "LRANGE":
-                list_key = elements[1]
-                start = int(elements[2])
-                end = int(elements[3])
-              
-                empty_response = b"*0\r\n"
-                if list_key not in list_store : 
-                    writer.write(empty_response)
-                else :
-                    deq = list_store[list_key]
-                    if start < 0 :
-                        start = len(deq) + start
-                    if end < 0 : 
-                        end = len(deq) + end
-                    start = max(0 ,start)
-                    end = min(end ,len(deq) - 1)
-
-                    if start < len(deq) and end >= 0 and start <= end:
-                        writer.write(f"*{end-start+1}\r\n".encode())
-                        result = list(islice(deq , start , end+1))
-                        for item in result:
-                            writer.write(f"${len(item)}\r\n".encode())
-                            writer.write(f"{item}\r\n".encode()) #fix requred 
-                    else : 
-                        writer.write(empty_response)
-
-
-            elif elements[0] == "LPUSH":    
-                list_key = elements[1]
-                if list_key not in list_store:
-                    list_store[list_key] = deque()
-                deq = list_store[list_key]
-                new_elements = elements[2 : ]
-                deq.extendleft(new_elements)
-
-                # ideally we should use deque here as that is o(1) in both ends and o(n) in middle lookups
-                # and middle lookups are rare in redis 
-                # the best thing to use is to make chunks out of the list and each chunk is a deque
-                # that keeps append prepend o(1) and middle parts as o(root n) => Square root decomposition.
-
-                response = f":{len(list_store[list_key])}\r\n".encode()
-                writer.write(response)
-
-                await handle_blocked_clients(list_key)
-
-
-            elif elements[0] =="LLEN":
-                list_key= elements[1]
-                if list_key not in list_store:
-                    writer.write(b":0\r\n")
-                else :
-                    writer.write(f":{len(list_store[list_key])}\r\n".encode())
-            elif elements[0] == "LPOP":
-                list_key = elements[1]
-                count = 1
-                if len(elements) > 2 :
-                    count = int(elements[2])
-                    count =min(count , len(list_store[list_key]))
-                if list_key not in list_store :
-                    writer.write(b"$-1\r\n")
-                else :
-                    if count > 1 :
-                        writer.write(f"*{count}\r\n".encode())
-                    for i in range(count):
-                        left_item = list_store[list_key].popleft()
-                        writer.write(f"${len(left_item)}\r\n{left_item}\r\n".encode())
-            elif elements[0] == "BLPOP":
-                list_key= elements[1]
-                timeout = float(elements[2])
-              
-               
-                if list_key not in list_store or len(list_store[list_key]) < 1 :
-                    if list_key not in blocked_clients:
-                        blocked_clients[list_key] = deque()
-                    future = asyncio.get_running_loop().create_future()
-                    blocked_clients[list_key].append(future)
-
-                    try : 
-                        if timeout == 0 :
-                            item = await future
-                        else : 
-                            item = await asyncio.wait_for(future , timeout=timeout)
-                        writer.write(f"*2\r\n".encode())
-                        writer.write(f"${len(list_key)}\r\n{list_key}\r\n${len(item)}\r\n{item}\r\n".encode())
-
-                    except asyncio.TimeoutError:
-                        writer.write(b"*-1\r\n")
-                    
-                else :
-                    left_item = list_store[list_key].popleft()
-                    writer.write(f"${len(left_item)}\r\n{left_item}\r\n".encode())
-            elif elements[0] == "TYPE":
-                key = elements[1]
-                if (key in store) and (store[key][1] > time.time()*1000 or store[key][1] == -1):
-                    writer.write(b"+string\r\n")
-                elif key in list_store:
-                    writer.write(b"+list\r\n")
-                elif key in stream_store:
-                    writer.write(b"+stream\r\n")
-                else:
-                    writer.write(b"+none\r\n")
-            elif elements[0] == "XADD":
-                stream_key= elements[1]
-                if stream_key not in stream_store:
-                    stream_store[stream_key] = []
-
-                stream = stream_store[stream_key]
-                dict = {}
-
-                prev_id_time = 0
-                prev_id_seq_num = 0
-                
-                if len(stream) > 0 : 
-                    prev_id_time = stream[-1][0][0]
-                    prev_id_seq_num = stream[-1][0][1]
-
-
-                id= elements[2]
-                if(id == "*"):
-                    i_time = int(time.time()*1000)
-                    id = str(i_time) + "-*"
-                id_time = int(id.split("-")[0])
-                id_seq_num = id.split("-")[1]
-
-                if id_seq_num == "*" :
-                    id_seq_num = 0
-                    if int(id_time) == 0 :
-                        id_seq_num = 1
-
-                    if prev_id_time == int(id_time):
-                        id_seq_num = prev_id_seq_num + 1
-                
-                else :
-                    id_seq_num = int(id_seq_num)
-
-               
-
-                id = str(id_time) + "-" + str(id_seq_num)
-                
-                
-            
-                if id == "0-0":
-                    writer.write(b"-ERR The ID specified in XADD must be greater than 0-0\r\n")
-                elif prev_id_time < id_time or (prev_id_time == id_time  and prev_id_seq_num < id_seq_num ): 
-     
-                    for i in range(3,len(elements) , 2):
-                        kkey = elements[i]
-                        vval = elements[i+1]
-                        dict[kkey] =vval
-                    curr_id = (int(id.split("-")[0]) , int(id.split("-")[1]))
-                    stream.append( ( curr_id , dict) )
-                    await handle_stream_blocked_clients(stream_key,curr_id , len(stream)-1)
-
-
-                    writer.write(f"${len(id)}\r\n{id}\r\n".encode())
-                else : 
-                    writer.write(f"-ERR The ID specified in XADD is equal or smaller than the target stream top item\r\n".encode())
-
-            elif elements[0] == "XRANGE":
-                stream_key = elements[1]
-                stream = stream_store.get(stream_key,[])
-                start_id = parse_xrange_id(elements[2] , 0)
-                end_id =  parse_xrange_id(elements[3] , 1)
-
-                left = bisect_left(stream , start_id , key = lambda item : item[0])
-                right = bisect_right(stream , end_id , key = lambda item : item[0])
-
-                writer.write(f"*{max(0, right-left)}\r\n".encode())
-
-                for stream_item in stream[left:right]:
-                    writer.write(f"*{len(stream_item)}\r\n".encode())
-                    item_id= str(stream_item[0][0]) + "-" + str(stream_item[0][1])
-                    writer.write(f"${len(item_id)}\r\n{item_id}\r\n".encode())
-                    dict = stream_item[1]
-                    writer.write(f"*{len(dict)*2}\r\n".encode())
-                    for key in dict :  
-                        writer.write(f"${len(key)}\r\n{key}\r\n${len(dict[key])}\r\n{dict[key]}\r\n".encode())
-            elif elements[0] == "XREAD" and elements[1].upper() == "STREAMS":
-                total_streams = (len(elements)- 2 )//2
-                stream_keys = elements[2: 2 + total_streams]
-                item_ids = elements[2+total_streams : 2+2*total_streams ]
-
-                
-                results=[]
-
-                for i in range(total_streams):
-                    stream_key= stream_keys[i]
-                    stream = stream_store.get(stream_key,[])
-                    item_id = parse_xrange_id(item_ids[i] ,is_end=False)
-                    right = bisect_right(stream , item_id , key = lambda item : item[0])
-
-                    if right < len(stream):
-                        results.append((stream_key, stream[right:]))
-                       
-
-
-                if not results:
-                    writer.write(b"*-1\r\n")
-                else : 
-                    writer.write(f"*{len(results)}\r\n".encode())
-
-                    for r in results:
-                        stream_key = r[0]
-                        resp_stream = r[1]
-                        await xread_response(stream_key , resp_stream , writer)
-                       
-            elif elements[0] == "XREAD" and elements[1].upper() == "BLOCK":
-                timeout = int(elements[2]) / 1000
-                stream_key = elements[4]
-                stream = stream_store.get(stream_key , [])
-                
-                if elements[5] == "$":
-                    item_id = (0,0)
-                    if len(stream)>0:
-                        item_id= stream[-1][0]
-                else :  
-                    item_id = ( int(elements[5].split("-")[0])  , int(elements[5].split("-")[1]))
-                
-                
-                right = bisect_right(stream , item_id , key = lambda item : item[0])
-
-
-                if(right == len(stream)):
-                    if stream_key not in blocked_stream_clients:
-                        blocked_stream_clients[stream_key] = []
-                    future = asyncio.get_running_loop().create_future()
-                    heap = blocked_stream_clients[stream_key]
-                    heapq.heappush(heap , (item_id , next(waiter_seq) ,  future))
-                   
-                    try :
-                        if timeout == 0:
-                            resp_stream = await future
-                        else :
-                            resp_stream = await asyncio.wait_for(future , timeout=timeout)
-                        writer.write(b"*1\r\n")
-                        await xread_response(stream_key , resp_stream , writer )
-                    except asyncio.TimeoutError:
-                        writer.write(b"*-1\r\n")
-                else :
-                    writer.write(b"*1\r\n")
-                    await xread_response(stream_key , stream[right:] , writer)
-            elif elements[0] == "INCR":
-                key = elements[1]
-                
-                raw_val = store.get(key, ["0" , -1])
-                try : 
-                    val = int(raw_val[0])
-                except: 
-                    writer.write(b"-ERR value is not an integer or out of range\r\n")
-                else :
-                    val+=1
-                    store[key] = [str(val) , raw_val[1]]
-                    writer.write(f":{store[key][0]}\r\n".encode())
+            if multi_flag == 1 and elements[0] != "EXEC" : 
+                command_queue.append(elements)
+                writer.write(b"+QUEUED\r\n")
+                continue
             elif elements[0] == "MULTI":
                 multi_flag = 1
                 writer.write(b"+OK\r\n")
+            elif elements[0] == "EXEC":
+                if multi_flag == 0:
+                    writer.write(b"-ERR EXEC without MULTI\r\n")
+                else :
+                    multi_flag =0
+                    responses = []
+                    while len(command_queue) > 0 :
+                        command = command_queue.popleft()
+                        buf = io.BytesIO()
+                        await implement_command(buf,command)
+                        responses.append(buf.getvalue())
+                    write_array(writer , responses)
+            else :
+                await implement_command(writer , elements)
+
 
 
             await writer.drain()
