@@ -10,12 +10,15 @@ from itertools import count
 
 
 waiter_seq = count() # for heap 
+client_seq = count()
 store = {}
 list_store={}
 stream_store={}
 blocked_clients = {}
 blocked_stream_clients = {}
 
+watching_clients = []
+client_dirty_flag = {}
 
 
 async def handle_blocked_clients(list_key):
@@ -76,7 +79,11 @@ def write_array(writer, arr):
         else:
             raise TypeError(f"Unsupported RESP type: {type(val)}")
 
-    
+
+def mark_dirty(key):
+    for client_id in watching_clients[key]:
+        client_dirty_flag[client_id] = 1
+
 async def implement_command( writer , elements) : 
 
 
@@ -93,6 +100,7 @@ async def implement_command( writer , elements) :
         if len(elements) > 3 : 
             expiry = int(elements[4]) + int(time.time()*1000)
         store[key] = [value , expiry]
+        mark_dirty(key)
         writer.write(b"+OK\r\n")
     elif elements[0] == "GET":
         key= elements[1]
@@ -379,7 +387,7 @@ async def implement_command( writer , elements) :
 async def handle_connection(reader , writer):
     multi_flag = 0
     command_queue = deque()
-    watched_keys = []
+    client_id= next(client_seq)
     try :
         while True:
             data = await reader.readline()
@@ -402,7 +410,6 @@ async def handle_connection(reader , writer):
             if multi_flag == 1 and elements[0] not in allowed_commands_after_multi : 
                 command_queue.append(elements)
                 writer.write(b"+QUEUED\r\n")
-                continue
             elif elements[0] == "MULTI":
                 multi_flag = 1
                 writer.write(b"+OK\r\n")
@@ -412,12 +419,18 @@ async def handle_connection(reader , writer):
                 else :
                     multi_flag =0
                     responses = []
-                    while len(command_queue) > 0 :
-                        command = command_queue.popleft()
-                        buf = io.BytesIO()
-                        await implement_command(buf,command)
-                        responses.append(buf.getvalue())
-                    write_array(writer , responses)
+                    dirty_flag_val = client_dirty_flag.get(client_id,0)
+                    if dirty_flag_val == 1 :
+                        client_dirty_flag[client_id] = 0
+                        command_queue.clear()
+                        writer.write(b"*-1\r\n")
+                    else :
+                        while len(command_queue) > 0 :
+                            command = command_queue.popleft()
+                            buf = io.BytesIO()
+                            await implement_command(buf,command)
+                            responses.append(buf.getvalue())
+                        write_array(writer , responses)
             elif elements[0] == "DISCARD":
                 if multi_flag == 0 :
                     writer.write(b"-ERR DISCARD without MULTI\r\n")
@@ -430,7 +443,9 @@ async def handle_connection(reader , writer):
                     writer.write(b"-ERR WATCH inside MULTI is not allowed\r\n")
                 else :
                     for key in elements[1 :]:
-                        watched_keys.append(key)
+                        if key not in watching_clients :
+                            watching_clients[key] = set()
+                        watching_clients[key].add(client_id)
                     writer.write(b"+OK\r\n")
             else :
                 await implement_command(writer , elements)
