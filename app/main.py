@@ -379,6 +379,7 @@ async def implement_command( writer , elements) :
 async def handle_connection(reader , writer):
     multi_flag = 0
     command_queue = deque()
+    watched_keys = {}
     try :
         while True:
             data = await reader.readline()
@@ -396,7 +397,7 @@ async def handle_connection(reader , writer):
 
 
             elements[0] = elements[0].upper()
-            allowed_commands_after_multi = ["EXEC" , "DISCARD"]
+            allowed_commands_after_multi = ["EXEC" , "DISCARD" , "WATCH"]
 
             if multi_flag == 1 and elements[0] not in allowed_commands_after_multi : 
                 command_queue.append(elements)
@@ -425,7 +426,12 @@ async def handle_connection(reader , writer):
                     command_queue.clear()
                     writer.write(b"+OK\r\n")
             elif elements[0] == "WATCH":
-                writer.write(b"+OK\r\n")
+                if multi_flag == 1:
+                    writer.writer(b"-ERR WATCH inside MULTI is not allowed\r\n")
+                else :
+                    for key in elements[1 :]:
+                        watched_keys.append(key)
+                    writer.write(b"+OK\r\n")
             else :
                 await implement_command(writer , elements)
 
