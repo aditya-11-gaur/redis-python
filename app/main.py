@@ -15,7 +15,6 @@ stream_store={}
 blocked_clients = {}
 blocked_stream_clients = {}
 
-multi_flag = 0
 command_queue = deque()
 
 async def handle_blocked_clients(list_key):
@@ -61,7 +60,7 @@ def parse_xrange_id(raw_id , is_end=False):
     
 
 async def handle_connection(reader , writer):
-   
+    multi_flag = 0
     try :
         while True:
             data = await reader.readline()
